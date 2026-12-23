@@ -1,0 +1,6 @@
+{
+  "name": "Vektor",
+  "description": "Kinetic telemetry fitness tracker for running, walking, cycling, AI route discovery, 3D terrain and muscle maps, gym/home workouts, nutrition, and Health Connect sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

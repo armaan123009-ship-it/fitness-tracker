@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Vektor</string>
+    <string name="health_rationale_title">Health Connect Permissions</string>
+    <string name="health_rationale_body">Vektor writes your outdoor runs, walks, rides, gym workouts, distance, active calories, and daily water intake to Health Connect, and reads recent exercise totals when syncing.</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="nav_pulse">Home</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_arena">Arena</string>
+    <string name="nav_train">Train</string>
+    <string name="nav_stats">Stats</string>
+    <string name="nav_profile">Me</string>
+    <string name="auth_tagline">PERFORMANCE MONOGRAPH</string>
+    <string name="auth_headline">Rewrite your pace.</string>
+    <string name="auth_subtitle">An editorial training journal built for live GPS runs, 3D anatomy, head-to-head ghost racing, and thoughtful post-run coaching.</string>
+    <string name="notification_channel_name">Scheduled Runs &amp; Workouts</string>
+    <string name="notification_channel_desc">Reminders for upcoming runs, rides, and home or gym sessions</string>
+    <string name="continue_as_guest">Explore as Guest</string>
+    <string name="guest_mode_hint">Local preview · Sign in to join clubs and weekly leaderboards</string>
+</resources>

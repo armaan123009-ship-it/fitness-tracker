@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Per-user athlete metrics, unit preferences, and daily intake goals.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this profile." },
+        "displayName": { "type": "string", "description": "Athlete display name." },
+        "email": { "type": "string", "description": "Optional athlete email address." },
+        "weightKg": { "type": "number", "description": "Body weight in kilograms for calorie math." },
+        "heightCm": { "type": "number", "description": "Height in centimeters." },
+        "unitSystem": { "type": "string", "enum": ["METRIC", "IMPERIAL"] },
+        "dailyWaterGoalMl": { "type": "integer", "description": "Daily hydration goal in milliliters." },
+        "dailyProteinGoalG": { "type": "integer", "description": "Daily protein goal in grams." },
+        "dailyCalorieBurnGoal": { "type": "integer", "description": "Daily active calorie burn goal." },
+        "remindersEnabled": { "type": "boolean", "description": "Whether run reminder notifications are enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Write with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Write with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "weightKg", "heightCm", "unitSystem", "dailyWaterGoalMl", "dailyProteinGoalG", "dailyCalorieBurnGoal", "remindersEnabled", "createdAt", "updatedAt"]
+    },
+    "ActivityRecord": {
+      "title": "Activity Record",
+      "description": "Recorded outdoor GPS run, walk, or cycling session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["RUN", "WALK", "CYCLE"] },
+        "title": { "type": "string" },
+        "distanceMeters": { "type": "number" },
+        "durationSeconds": { "type": "integer" },
+        "avgPaceSecPerKm": { "type": "number" },
+        "elevationGainMeters": { "type": "number" },
+        "caloriesBurned": { "type": "number" },
+        "routePoints": { "type": "array", "description": "Bounded GPS telemetry points {lat, lng, alt, t}." },
+        "splits": { "type": "array", "description": "Bounded per-kilometer split records {km, sec}." },
+        "notes": { "type": "string" },
+        "syncedToHealth": { "type": "boolean" },
+        "startedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "title", "distanceMeters", "durationSeconds", "avgPaceSecPerKm", "elevationGainMeters", "caloriesBurned", "routePoints", "splits", "notes", "syncedToHealth", "startedAtMillis", "createdAt", "updatedAt"]
+    },
+    "SavedRoute": {
+      "title": "Saved Route",
+      "description": "AI-suggested or custom saved running/walking/cycling route with 3D elevation waypoints.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "activityType": { "type": "string", "enum": ["RUN", "WALK", "CYCLE"] },
+        "distanceKm": { "type": "number" },
+        "elevationGainM": { "type": "number" },
+        "difficulty": { "type": "string", "enum": ["EASY", "MODERATE", "CHALLENGING"] },
+        "terrainType": { "type": "string" },
+        "surface": { "type": "string" },
+        "summary": { "type": "string" },
+        "safetyNotes": { "type": "string" },
+        "waypoints": { "type": "array", "description": "Bounded waypoints {lat, lng, alt}." },
+        "aiSuggested": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "activityType", "distanceKm", "elevationGainM", "difficulty", "terrainType", "surface", "summary", "safetyNotes", "waypoints", "aiSuggested", "createdAt", "updatedAt"]
+    },
+    "WorkoutSession": {
+      "title": "Workout Session",
+      "description": "Logged home or gym strength session with sets, calorie burn, and muscle heatmap load.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "environment": { "type": "string", "enum": ["HOME", "GYM"] },
+        "durationSeconds": { "type": "integer" },
+        "caloriesBurned": { "type": "number" },
+        "totalVolumeKg": { "type": "number" },
+        "muscleGroupLoad": { "type": "object", "description": "Map of muscle name to normalized load 0..1." },
+        "exercises": { "type": "array", "description": "Bounded list of exercise logs." },
+        "syncedToHealth": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "environment", "durationSeconds", "caloriesBurned", "totalVolumeKg", "muscleGroupLoad", "exercises", "syncedToHealth", "createdAt", "updatedAt"]
+    },
+    "FuelLog": {
+      "title": "Fuel Log",
+      "description": "Daily hydration (water ml) or protein intake (g) entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string", "description": "Local YYYY-MM-DD key." },
+        "category": { "type": "string", "enum": ["WATER", "PROTEIN"] },
+        "label": { "type": "string" },
+        "amount": { "type": "number" },
+        "calories": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "category", "label", "amount", "calories", "createdAt", "updatedAt"]
+    },
+    "ScheduledRun": {
+      "title": "Scheduled Run",
+      "description": "Planned outdoor run, ride, or workout linked with Calendar intent and local reminder alarm.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "activityType": { "type": "string", "enum": ["RUN", "WALK", "CYCLE", "GYM", "HOME"] },
+        "targetDistanceKm": { "type": "number" },
+        "scheduledTimeMillis": { "type": "integer" },
+        "reminderMinutesBefore": { "type": "integer" },
+        "calendarAdded": { "type": "boolean" },
+        "notificationScheduled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "activityType", "targetDistanceKm", "scheduledTimeMillis", "reminderMinutesBefore", "calendarAdded", "notificationScheduled", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "Weekly Leaderboard Entry",
+      "description": "Public anonymized weekly score standing per athlete with no PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "weekKey": { "type": "string", "description": "ISO week key like 2026-W52." },
+        "displayName": { "type": "string" },
+        "primaryMode": { "type": "string", "enum": ["RUN", "WALK", "CYCLE"] },
+        "score": { "type": "integer" },
+        "distanceKm": { "type": "number" },
+        "streakDays": { "type": "integer" },
+        "activityCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "weekKey", "displayName", "primaryMode", "score", "distanceKm", "streakDays", "activityCount", "createdAt", "updatedAt"]
+    },
+    "GroupChallenge": {
+      "title": "Group Race Challenge",
+      "description": "Public joinable community race challenge with member progress map.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "activityType": { "type": "string", "enum": ["RUN", "WALK", "CYCLE"] },
+        "targetKm": { "type": "number" },
+        "endsAtMillis": { "type": "integer" },
+        "creatorUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "memberNames": { "type": "object" },
+        "memberProgressKm": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "activityType", "targetKm", "endsAtMillis", "creatorUid", "memberUids", "memberNames", "memberProgressKm", "createdAt", "updatedAt"]
+    },
+    "RunningClub": {
+      "title": "Private Running Club",
+      "description": "Private club keyed by 6-character uppercase invite code.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "memberNames": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "description", "ownerUid", "memberUids", "memberNames", "createdAt", "updatedAt"]
+    },
+    "GhostRun": {
+      "title": "Community Ghost Pace Run",
+      "description": "Published anonymized split pace benchmark for head-to-head ghost racing.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "title": { "type": "string" },
+        "activityType": { "type": "string", "enum": ["RUN", "WALK", "CYCLE"] },
+        "distanceKm": { "type": "number" },
+        "durationSeconds": { "type": "integer" },
+        "avgPaceSecPerKm": { "type": "number" },
+        "elevationGainM": { "type": "number" },
+        "splitPaceSecs": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "title", "activityType", "distanceKm", "durationSeconds", "avgPaceSecPerKm", "elevationGainM", "splitPaceSecs", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Authenticated athlete profile and preferences."
+    },
+    "/users/{userId}/activities/{activityId}": {
+      "schema": { "$ref": "ActivityRecord" },
+      "description": "User-owned outdoor GPS cardio activities."
+    },
+    "/users/{userId}/savedRoutes/{routeId}": {
+      "schema": { "$ref": "SavedRoute" },
+      "description": "User-owned saved and AI-suggested routes."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "WorkoutSession" },
+      "description": "User-owned home and gym workout sessions."
+    },
+    "/users/{userId}/fuelLogs/{logId}": {
+      "schema": { "$ref": "FuelLog" },
+      "description": "User-owned daily water and protein intake logs."
+    },
+    "/users/{userId}/scheduledRuns/{scheduleId}": {
+      "schema": { "$ref": "ScheduledRun" },
+      "description": "User-owned scheduled runs and workouts."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "LeaderboardEntry" },
+      "description": "Weekly global leaderboard scores readable by signed-in athletes."
+    },
+    "/challenges/{challengeId}": {
+      "schema": { "$ref": "GroupChallenge" },
+      "description": "Public joinable group race challenges."
+    },
+    "/clubs/{clubCode}": {
+      "schema": { "$ref": "RunningClub" },
+      "description": "Private clubs accessed by 6-character invite code."
+    },
+    "/ghostRuns/{ghostId}": {
+      "schema": { "$ref": "GhostRun" },
+      "description": "Published anonymized ghost pace benchmarks."
+    }
+  }
+}
