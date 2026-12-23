@@ -98,6 +98,7 @@ import com.example.data.UiState
 import com.example.data.UserProfile
 import com.example.data.VektorRepository
 import com.example.data.configureAppCheck
+import com.example.data.isFirebaseInitialized
 import com.example.platform.FitnessExportManager
 import com.example.platform.HealthConnectManager
 import com.example.platform.LocationTracker
@@ -166,18 +167,30 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun VektorRootApp() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val context = LocalContext.current
+    val firebaseReady = remember(context) { isFirebaseInitialized(context) }
+    var currentUser by remember(firebaseReady) {
+        mutableStateOf(
+            if (firebaseReady) {
+                try { Firebase.auth.currentUser } catch (_: Exception) { null }
+            } else null
+        )
+    }
     var isGuestMode by remember { mutableStateOf(false) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-            if (auth.currentUser != null) {
+    DisposableEffect(firebaseReady) {
+        if (!firebaseReady) {
+            return@DisposableEffect onDispose {}
+        }
+        val auth = try { Firebase.auth } catch (_: Exception) { return@DisposableEffect onDispose {} }
+        val listener = FirebaseAuth.AuthStateListener { a ->
+            currentUser = a.currentUser
+            if (a.currentUser != null) {
                 isGuestMode = false
             }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
     }
 
     when {
@@ -210,7 +223,9 @@ private fun VektorRootApp() {
             AuthScreen(
                 onAuthSuccess = {
                     isGuestMode = false
-                    currentUser = Firebase.auth.currentUser
+                    currentUser = if (firebaseReady) {
+                        try { Firebase.auth.currentUser } catch (_: Exception) { null }
+                    } else null
                 },
                 onContinueAsGuest = { isGuestMode = true }
             )

@@ -36,10 +36,14 @@ class HealthConnectManager(private val context: Context) {
 
     fun checkAvailability(): HealthConnectAvailability {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return HealthConnectAvailability.UNAVAILABLE
-        return when (HealthConnectClient.getSdkStatus(context)) {
-            HealthConnectClient.SDK_AVAILABLE -> HealthConnectAvailability.AVAILABLE
-            HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> HealthConnectAvailability.UPDATE_REQUIRED
-            else -> HealthConnectAvailability.UNAVAILABLE
+        return try {
+            when (HealthConnectClient.getSdkStatus(context)) {
+                HealthConnectClient.SDK_AVAILABLE -> HealthConnectAvailability.AVAILABLE
+                HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> HealthConnectAvailability.UPDATE_REQUIRED
+                else -> HealthConnectAvailability.UNAVAILABLE
+            }
+        } catch (_: Exception) {
+            HealthConnectAvailability.UNAVAILABLE
         }
     }
 
