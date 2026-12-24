@@ -34,19 +34,40 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Restore debug keystore
+      - name: Prepare release signing keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          if [ -f debug.keystore.base64 ]; then
-            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+          KS_PATH="$PWD/release-upload.jks"
+          KS_PASS="${STORE_PASSWORD:-android}"
+          K_PASS="${KEY_PASSWORD:-android}"
+          K_ALIAS="${KEY_ALIAS:-upload}"
+
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KS_PATH"
+          elif [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > "$KS_PATH" || rm -f "$KS_PATH"
+            K_ALIAS="androiddebugkey"
+            KS_PASS="android"
+            K_PASS="android"
           fi
-          if [ ! -s debug.keystore ]; then
-            echo "Generating fresh debug keystore..."
+
+          if [ ! -s "$KS_PATH" ]; then
+            echo "Generating release signing keystore..."
             keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
+              -keystore "$KS_PATH" \
+              -storepass "$KS_PASS" -alias "$K_ALIAS" -keypass "$K_PASS" \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=Vektor,O=Vektor,C=US"
           fi
+
+          echo "KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$K_PASS" >> "$GITHUB_ENV"
+          echo "SIGN_ALIAS=$K_ALIAS" >> "$GITHUB_ENV"
 
       - name: Ensure .env exists for Secrets plugin
         run: |
@@ -65,17 +86,37 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+      - name: Build Release APK
+        run: ./gradlew :app:assembleRelease --no-daemon
 
-      - name: Stage APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk Vektor-debug.apk
+      - name: Zipalign (16KB page) & Sign APK (v1 + v2 + v3)
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS_DIR="$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n 1)"
+          RAW_APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          echo "Using build-tools: $BUILD_TOOLS_DIR"
+          echo "Raw APK: $RAW_APK"
+          "$BUILD_TOOLS_DIR/zipalign" -f -P 16 4 "$RAW_APK" Vektor-aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-pass "pass:$STORE_PASSWORD" \
+            --ks-key-alias "$SIGN_ALIAS" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --min-sdk-version 21 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out Vektor.apk \
+            Vektor-aligned.apk
+          "$BUILD_TOOLS_DIR/zipalign" -c -P 16 4 Vektor.apk
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --min-sdk-version 21 --print-certs Vektor.apk
+          ls -lh Vektor.apk
 
       - name: Upload APK as Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Vektor-debug-apk
-          path: Vektor-debug.apk
+          name: Vektor-apk
+          path: Vektor.apk
           retention-days: 90
 
       - name: Publish APK to GitHub Releases
@@ -84,9 +125,10 @@ jobs:
         run: |
           TAG="latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" Vektor-debug.apk --clobber
+            gh release delete-asset "$TAG" Vektor-debug.apk --yes || true
+            gh release upload "$TAG" Vektor.apk --clobber
           else
-            gh release create "$TAG" Vektor-debug.apk \
+            gh release create "$TAG" Vektor.apk \
               --title "Vektor Android APK (Latest)" \
-              --notes "Automatically built Android APK from commit ${GITHUB_SHA::7}."
+              --notes "Clean non-debuggable, 16KB-aligned Vektor.apk signed with v1+v2+v3 from commit ${GITHUB_SHA::7}. Uninstall any older Vektor APK first before installing."
           fi
