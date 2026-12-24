@@ -34,39 +34,52 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare release signing keystore
+      - name: Prepare signing keystores
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          KS_PATH="$PWD/release-upload.jks"
+          # Gradle's release signingConfig expects alias "upload". Use a dedicated
+          # build keystore so custom aliases or debug.keystore.base64 never fail Gradle.
+          BUILD_KS_PATH="$PWD/gradle-build.jks"
+          keytool -genkeypair -noprompt \
+            -keystore "$BUILD_KS_PATH" \
+            -storepass "android" -alias "upload" -keypass "android" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Vektor,O=Vektor,C=US"
+
+          SIGN_KS_PATH="$PWD/release-sign.jks"
           KS_PASS="${STORE_PASSWORD:-android}"
           K_PASS="${KEY_PASSWORD:-android}"
           K_ALIAS="${KEY_ALIAS:-upload}"
 
           if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
-            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KS_PATH"
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$SIGN_KS_PATH"
           elif [ -f debug.keystore.base64 ]; then
-            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > "$KS_PATH" || rm -f "$KS_PATH"
-            K_ALIAS="androiddebugkey"
+            if tr -d '\r\n ' < debug.keystore.base64 | base64 -d > "$SIGN_KS_PATH" \
+              && keytool -list -keystore "$SIGN_KS_PATH" -storepass "android" -alias "androiddebugkey" >/dev/null 2>&1; then
+              K_ALIAS="androiddebugkey"
+              KS_PASS="android"
+              K_PASS="android"
+            else
+              rm -f "$SIGN_KS_PATH"
+            fi
+          fi
+
+          if [ ! -s "$SIGN_KS_PATH" ]; then
+            echo "Using generated release keystore..."
+            cp "$BUILD_KS_PATH" "$SIGN_KS_PATH"
+            K_ALIAS="upload"
             KS_PASS="android"
             K_PASS="android"
           fi
 
-          if [ ! -s "$KS_PATH" ]; then
-            echo "Generating release signing keystore..."
-            keytool -genkeypair -v \
-              -keystore "$KS_PATH" \
-              -storepass "$KS_PASS" -alias "$K_ALIAS" -keypass "$K_PASS" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Vektor,O=Vektor,C=US"
-          fi
-
-          echo "KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
-          echo "STORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
-          echo "KEY_PASSWORD=$K_PASS" >> "$GITHUB_ENV"
+          echo "BUILD_KEYSTORE_PATH=$BUILD_KS_PATH" >> "$GITHUB_ENV"
+          echo "SIGN_KEYSTORE_PATH=$SIGN_KS_PATH" >> "$GITHUB_ENV"
+          echo "SIGN_STORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "SIGN_KEY_PASSWORD=$K_PASS" >> "$GITHUB_ENV"
           echo "SIGN_ALIAS=$K_ALIAS" >> "$GITHUB_ENV"
 
       - name: Ensure .env exists for Secrets plugin
@@ -87,6 +100,10 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build Release APK
+        env:
+          KEYSTORE_PATH: ${{ env.BUILD_KEYSTORE_PATH }}
+          STORE_PASSWORD: android
+          KEY_PASSWORD: android
         run: ./gradlew :app:assembleRelease --no-daemon
 
       - name: Zipalign (16KB page) & Sign APK (v1 + v2 + v3)
@@ -96,12 +113,14 @@ jobs:
           RAW_APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
           echo "Using build-tools: $BUILD_TOOLS_DIR"
           echo "Raw APK: $RAW_APK"
-          "$BUILD_TOOLS_DIR/zipalign" -f -P 16 4 "$RAW_APK" Vektor-aligned.apk
+          cp "$RAW_APK" Vektor-unsigned.apk
+          zip -d Vektor-unsigned.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' >/dev/null 2>&1 || true
+          "$BUILD_TOOLS_DIR/zipalign" -f -P 16 4 Vektor-unsigned.apk Vektor-aligned.apk
           "$BUILD_TOOLS_DIR/apksigner" sign \
-            --ks "$KEYSTORE_PATH" \
-            --ks-pass "pass:$STORE_PASSWORD" \
+            --ks "$SIGN_KEYSTORE_PATH" \
+            --ks-pass "pass:$SIGN_STORE_PASSWORD" \
             --ks-key-alias "$SIGN_ALIAS" \
-            --key-pass "pass:$KEY_PASSWORD" \
+            --key-pass "pass:$SIGN_KEY_PASSWORD" \
             --min-sdk-version 21 \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
